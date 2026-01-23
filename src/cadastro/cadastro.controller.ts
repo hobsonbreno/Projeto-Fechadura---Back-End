@@ -48,10 +48,15 @@ export class CadastroController {
           } catch {}
           const dir = `./uploads/${nome}`;
           const fs = require('fs');
-          if (!fs.existsSync(dir)) {
-            fs.mkdirSync(dir, { recursive: true });
+          try {
+            if (!fs.existsSync(dir)) {
+              fs.mkdirSync(dir, { recursive: true, mode: 0o755 });
+            }
+            cb(null, dir);
+          } catch (error) {
+            console.error('Erro ao criar diretório:', error);
+            cb(new Error(`Erro ao criar diretório: ${error.message}`), '');
           }
-          cb(null, dir);
         },
         filename: (req, file, cb) => {
           let nome = 'aluno';
