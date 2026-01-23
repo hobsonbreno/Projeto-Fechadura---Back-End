@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logs de Acesso - Sistema Fechadura</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            padding: 30px;
+            background: #f8f9fa;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.08);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-card h3 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .stat-card.total h3 { color: #6c757d; }
+        .stat-card.authorized h3 { color: #28a745; }
+        .stat-card.denied h3 { color: #dc3545; }
+
+        .controls {
+            padding: 30px;
+            text-align: center;
+            background: white;
+            border-bottom: 1px solid #eee;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .logs-container {
+            padding: 30px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .log-item {
+            display: grid;
+            grid-template-columns: 180px 1fr 120px;
+            gap: 20px;
+            padding: 15px;
+            margin-bottom: 10px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border-left: 4px solid #6c757d;
+            transition: all 0.3s ease;
+        }
+
+        .log-item:hover {
+            background: #e9ecef;
+            transform: translateX(5px);
+        }
+
+        .log-item.authorized {
+            border-left-color: #28a745;
+        }
+
+        .log-item.denied {
+            border-left-color: #dc3545;
+        }
+
+        .log-time {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .log-user {
+            font-size: 1.1rem;
+            color: #212529;
+        }
+
+        .log-status {
+            text-align: center;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.9rem;
+        }
+
+        .log-status.authorized {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .log-status.denied {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .error {
+            text-align: center;
+            padding: 40px;
+            color: #dc3545;
+            background: #f8d7da;
+            margin: 20px;
+            border-radius: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .log-item {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Sistema de Fechadura</h1>
+            <p>Logs de Acesso em Tempo Real</p>
+            <div style="margin-top: 15px;">
+                <button id="refreshBtn" onclick="manualRefresh()" style="background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; margin-right: 10px;">
+                    🔄 Atualizar Agora
+                </button>
+                <span id="statusIndicator" style="color: #666; font-size: 14px;">
+                    🟡 Carregando...
+                </span>
+            </div>
+        </div>
+
+        <div class="stats" id="statsContainer" style="display: none;">
+            <div class="stat-card total">
+                <h3 id="totalLogs">0</h3>
+                <p>Total de Logs</p>
+            </div>
+            <div class="stat-card authorized">
+                <h3 id="authorizedCount">0</h3>
+                <p>Autorizados</p>
+            </div>
+            <div class="stat-card denied">
+                <h3 id="deniedCount">0</h3>
+                <p>Negados</p>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" onclick="loadLogs()" id="loadBtn">
+                📊 Carregar Logs de Acesso
+            </button>
+        </div>
+
+        <div class="loading" id="loading" style="display: none;">
+            <div class="spinner"></div>
+            <p>Carregando logs do Raspberry Pi...</p>
+        </div>
+
+        <div class="error" id="error" style="display: none;">
+            <h3>❌ Erro ao Carregar Logs</h3>
+            <p id="errorMessage"></p>
+        </div>
+
+        <div class="logs-container" id="logsContainer"></div>
+    </div>
+
+    <script>
+        let isLoading = false;
+        let lastRefreshTime = null;
+
+        function updateStatus(message, isSuccess = null) {
+            const indicator = document.getElementById('statusIndicator');
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('pt-BR');
+            
+            if (isSuccess === true) {
+                indicator.innerHTML = `🟢 ${message} (${timeStr})`;
+            } else if (isSuccess === false) {
+                indicator.innerHTML = `🔴 ${message} (${timeStr})`;
+            } else {
+                indicator.innerHTML = `🟡 ${message} (${timeStr})`;
+            }
+        }
+
+        function manualRefresh() {
+            if (!isLoading) {
+                console.log('🔄 Refresh manual executado');
+                loadLogs();
+            }
+        }
+
+        async function loadLogs() {
+            if (isLoading) return;
+            
+            isLoading = true;
+            updateStatus('Carregando logs...', null);
+            
+            const loadBtn = document.getElementById('loadBtn');
+            const loading = document.getElementById('loading');
+            const error = document.getElementById('error');
+            const statsContainer = document.getElementById('statsContainer');
+            const logsContainer = document.getElementById('logsContainer');
+            
+            loadBtn.disabled = true;
+            loadBtn.textContent = '⏳ Carregando...';
+            loading.style.display = 'block';
+            error.style.display = 'none';
+            statsContainer.style.display = 'none';
+            logsContainer.innerHTML = '';
+
+            try {
+                // Adiciona timestamp para evitar cache
+                const timestamp = new Date().getTime();
+                const response = await fetch(`http://localhost:3002/logs/access?t=${timestamp}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Cache-Control': 'no-cache, no-store, must-revalidate',
+                        'Pragma': 'no-cache',
+                        'Expires': '0'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                displayLogs(data);
+                updateStatus(`${data.logs.length} logs carregados - ${data.timestamp?.substring(11,19)}`, true);
+                lastRefreshTime = new Date();
+                
+            } catch (err) {
+                console.error('Erro ao carregar logs:', err);
+                error.style.display = 'block';
+                updateStatus('Erro ao carregar logs', false);
+                document.getElementById('errorMessage').textContent = 
+                    `Erro: ${err.message}. Verifique se o servidor está rodando e o Raspberry Pi está acessível.`;
+            } finally {
+                isLoading = false;
+                loading.style.display = 'none';
+                loadBtn.disabled = false;
+                loadBtn.textContent = '🔄 Atualizar Logs';
+            }
+        }
+
+        function displayLogs(data) {
+            const statsContainer = document.getElementById('statsContainer');
+            const logsContainer = document.getElementById('logsContainer');
+            const totalLogs = document.getElementById('totalLogs');
+            const authorizedCount = document.getElementById('authorizedCount');
+            const deniedCount = document.getElementById('deniedCount');
+
+            // Exibir estatísticas
+            totalLogs.textContent = data.totalLogs || 0;
+            authorizedCount.textContent = data.authorizados || 0;
+            deniedCount.textContent = data.negados || 0;
+            statsContainer.style.display = 'grid';
+
+            // Exibir logs
+            if (data.logs && data.logs.length > 0) {
+                console.log('Exemplo de log recebido:', data.logs[0]); // Debug para ver o formato
+                
+                logsContainer.innerHTML = data.logs.map(log => {
+                    const statusClass = log.status.toLowerCase() === 'autorizado' ? 'authorized' : 'denied';
+                    const formattedTime = formatDateTime(log.timestamp);
+                    
+                    return `
+                        <div class="log-item ${statusClass}">
+                            <div class="log-time">${formattedTime}</div>
+                            <div class="log-user">👤 ${log.usuario}</div>
+                            <div class="log-status ${statusClass}">${log.status}</div>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                logsContainer.innerHTML = '<p style="text-align: center; color: #6c757d; padding: 40px;">Nenhum log encontrado.</p>';
+            }
+        }
+
+        function formatDateTime(timestamp) {
+            try {
+                console.log('Formatando timestamp:', timestamp, 'Tipo:', typeof timestamp); // Debug
+                
+                // Se é uma string no formato "YYYY-MM-DD HH:MM:SS"
+                if (typeof timestamp === 'string') {
+                    // Garante que está no formato ISO 8601
+                    const isoFormat = timestamp.replace(' ', 'T');
+                    const date = new Date(isoFormat);
+                    
+                    // Se ainda não funcionou, tenta adicionar timezone
+                    if (isNaN(date.getTime())) {
+                        const dateWithTZ = new Date(timestamp + ' GMT-0300'); // Assume UTC-3 (Brazil)
+                        
+                        if (!isNaN(dateWithTZ.getTime())) {
+                            return dateWithTZ.toLocaleString('pt-BR', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                second: '2-digit'
+                            });
+                        }
+                        
+                        console.warn('Data inválida após tentativas:', timestamp);
+                        return timestamp; // Retorna original se não conseguir converter
+                    }
+                    
+                    return date.toLocaleString('pt-BR', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+                
+                // Se é outro tipo, tenta conversão direta
+                const date = new Date(timestamp);
+                if (isNaN(date.getTime())) {
+                    console.warn('Data inválida:', timestamp);
+                    return timestamp;
+                }
+                
+                return date.toLocaleString('pt-BR', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                
+            } catch (error) {
+                console.error('Erro ao formatar data:', error, 'Timestamp:', timestamp);
+                return timestamp; // Retorna o valor original em caso de erro
+            }
+        }
+
+        // Auto-refresh a cada 30 segundos
+        setInterval(() => {
+            if (!isLoading) {
+                console.log('🔄 Auto-refresh executado:', new Date().toLocaleString());
+                loadLogs();
+            } else {
+                console.log('⏳ Auto-refresh pulado - carregamento em andamento');
+            }
+        }, 30000);
+
+        // Log inicial para debug
+        console.log('🚀 Auto-refresh configurado para 30 segundos');
+    </script>
+</body>
+</html>

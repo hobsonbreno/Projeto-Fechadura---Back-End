@@ -6,7 +6,6 @@ services:
       - "3001:3001"
     volumes:
       - ./certs:/app/certs
-      - ./encodings.pickle:/app/encodings.pickle:ro
       - ./encodings.pickle:/app/encodings.pickle
       - ./uploads:/app/uploads
     depends_on:
